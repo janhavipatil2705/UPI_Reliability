@@ -26,3 +26,6 @@ DAY 3
 About the problem mentioned above, I made a new column and stripped the extra spaces and converted the names of the banks into lowercase.
 The output? The unique bank names went from 90 to 57 🫨🫨
 Then I created a new column is_bank that stores true or false values for the entries that are fintech companies and not banks 
+After this comes the part where i struggled the most.. standardizing the names of columns that were repeated like Karnataka bank and Karnataka bank ltd. etc
+
+did that by making a pivot table with columns values as such banks with same names, rows having the months and values as  total values
