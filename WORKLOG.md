@@ -1,115 +1,115 @@
 # Worklog: UPI Payment Reliability
- 
+
 A running log of what I did, what broke, and what I learned. I wrote it as I went and tidied it up for GitHub.
- 
+
 ## Project snapshot
- 
+
 - **Business question:** Which banks should the NPCI operations head escalate first for technical reliability?
 - **Data:** NPCI UPI Ecosystem Statistics, Top 50 Member Performance (Remitter). That's 12 monthly Excel files, Nov 2025 to Oct 2026.
 - **Tools:** Python (pandas), PostgreSQL, Power BI later.
 - **Status:** Data cleaned, loaded into SQL, first analysis done. Escalation ranking and dashboard are next.
- 
+
 **Quick glossary**
- 
+
 | Term | Meaning |
 |---|---|
 | Remitter bank | The bank the money leaves from (the payer's bank) |
 | BD (business decline) | A payment declined for business reasons, such as low balance or wrong PIN |
 | TD (technical decline) | A payment declined for technical reasons on the bank or NPCI side, such as system or network failures |
 | Debit reversal | Money was debited but the payment didn't complete, so it has to be reversed |
- 
+
 ---
- 
+
 ## Day 1: Getting to know one file
- 
+
 **Choosing the source.** My first plan was a repackaged copy of this data on Dataful, but the download turned out to be paid. NPCI publishes the same tables for free, one file per month, so I switched. A few October 2026 figures (for example Bank of Baroda's 1,902.87 million payments and 85.54% approved) matched the Dataful preview, which gave me confidence that it was the same data.
- 
+
 **Downloading.** I downloaded 12 files (Nov 2025 to Oct 2026) and saved them so the month could be pulled out of each file name later.
- 
+
 **Inspecting October 2026.**
 - Row 1 of each file is a title row, and the real headers are in row 2. That's 50 banks plus 2 rows, so 52 rows in Excel.
 - Every percentage column was loaded as text (`"89.18%"`), so none of it could be used in calculations.
- 
+
 **Converting percentages.** I stripped the `%` sign and converted the columns to floats. Afterwards I checked that Approved % + BD % + TD% adds up to about 100 for every row. It did (99.99 to 100.01), which tells me the numbers are in percent points and the three outcomes cover everything.
- 
+
 **The first surprise.** After converting, three cells had become `NaN`. I had used `errors="coerce"`, which turns anything unreadable into a blank without telling you, so I went back to see what was actually there. It was a dash in the original file. The blanks were in the two UDIR columns, and they belonged to two entities that don't look like banks: *Tri O Tech Solutions Private Limited* and *One Mobikwik Systems Limited*.
- 
+
 Both show no declines and zero or blank reversals, which is nothing like the banks around them. Mobikwik is a well-known fintech wallet company. I couldn't confirm what Tri O Tech is, so I'm only saying they aren't banks and behave differently.
- 
+
 **Decision:** I kept both rows and flagged them with an `is_bank` column instead of deleting them. That way nothing is lost, and I can leave them out of every ranking and benchmark.
- 
+
 **Lesson:** `errors="coerce"` is convenient, but it hides problems. Now I check what was lost before moving on.
- 
+
 ---
- 
+
 ## Day 2: Loading all 12 files
- 
+
 **Schema change.** Sep and Oct 2026 have two extra columns (`UDIR Auto Update SR%`, `UDIR Refund SR%`) that the other ten files don't have. If I combined everything as-is, those columns would be blank for ten months and look like missing data. I don't need them for this question, so I selected the 8 columns common to all files by name.
- 
+
 **Loading.** I used `glob` to find the files and `Path.stem` to pull the month from each file name, then stacked everything with one `pd.concat`. The loader also strips stray spaces from headers and maps one alternative spelling of the bank column name, in case a file differs. Result: **600 rows, 50 for every month.**
- 
+
 **The second surprise: two numeric columns loaded as text.**
- 
+
 *Total Volume.* When I converted it, 46 values became `NaN`. Looking at the originals, I found they all had thousands separators (`"5,514.06"`). They were the biggest banks (the top 7 or 8 each month) in six of the twelve months: Nov, Dec, Jan, Feb, Apr and May. A volume-weighted analysis would have silently lost the banks that matter most. The fix: convert the column to text first, remove the commas, then convert to numbers. Missing values went from 46 to 0.
- 
+
 *Total Debit Reversal Count.* 16 values were `NaN`. These were dashes, and all 16 belong to the two non-banks (10 Tri O Tech, 6 Mobikwik). No real bank is missing a reversal count, so I left them blank on purpose. Filling them with 0 would claim they had no reversals, which I can't know.
- 
+
 **A mistake I made on the way.** My first attempt at converting the reversal column wiped out real numbers: the blank count jumped to 308 instead of 16. The column mixed real numbers and text, and `.str` methods turn real numbers into blanks. I caught it because I checked `isna().sum()` after converting instead of trusting the dtype. I reloaded and used a safer recipe: convert to text, clean, replace `"-"` with a real blank, then convert.
- 
+
 **Lesson:** always compare missing-value counts before and after a conversion. The dtype looking right doesn't prove the data is right.
- 
+
 ---
- 
+
 ## Day 3: Fixing bank names
- 
+
 **The problem.** The same bank was written differently in different months (the same bank in different capitalisation). Python treats those as different banks, which would split SBI's history in two.
- 
+
 **Step 1: normalise case.** I created `bank_key` (stripped, lowercase). I had already stripped spaces before counting, so the drop from **90 distinct names to 57** came entirely from lowercasing. I rebuilt `is_bank` on `bank_key` because the old version missed `ONE MOBIKWIK SYSTEMS LIMITED` in capitals.
- 
+
 **Step 2: find names that appear in fewer than 12 months.** Some were real churn (banks moving in and out of the Top 50), but some looked like one bank under two names, because their month counts added up to 12 and never overlapped.
- 
+
 **Step 3: test the suspected pairs.** For each group I built a pivot table with months as rows, names as columns and volume as values. A merge was acceptable only if each month had a value under exactly one name and the volume continued smoothly across the switch.
- 
+
 | Standard name | Merged from | Evidence |
 |---|---|---|
 | `karnataka bank` | `karnataka bank ltd.` | Months never overlap, volume continuous |
 | `slice small finance bank limited` | `north east small finance bank ltd`, `slice small finance bank limited(north east small finance bank limited)` | Months never overlap, volume continuous |
 | `chaitanya godavari grameena bank` | `andhra pradesh grameena bank` | Months never overlap, volume continuous |
 | `rajasthan marudhara gramin bank` | `rajasthan gramin bank` | Months never overlap, volume continuous |
- 
+
 These merges rest on non-overlapping months and continuous volumes. I didn't confirm the renames from an outside source.
- 
+
 **Result:** 52 distinct names (50 banks and 2 non-banks), 0 duplicate bank-month pairs, and each merged bank now appears in all 12 months.
- 
+
 **Final table.** `clean_df` has 600 rows and 9 columns: `bank`, `volume_mn`, `approved_pct`, `bd_pct`, `td_pct`, `month`, `reversal_count_mn`, `reversal_success_pct`, `is_bank`. Saved to `data/processed/upi_remitter_clean.csv`.
- 
+
 ---
- 
+
 ## Day 4: SQL and first analysis
- 
+
 **Loading.** I loaded the clean CSV into PostgreSQL as `upi_remitter_data` (month as a `DATE`, rates as `double precision`) and wrote the queries in `03_analysis_queries.sql`.
- 
+
 **Rate vs count.** I ranked banks two ways for October 2026: by technical decline rate and by estimated technical failures (`volume_mn * td_pct / 100`). They disagree a lot. Baroda U.P. Bank has the highest TD% (2.27%) but only ranks 7th by failures (about 2.76 million). SBI's rate is 1.09%, yet on 7,160 million payments that's about 78 million failures, the most of any bank. A rate tells me how reliable a bank is per payment, while a count tells me how many payments were affected. The escalation list needs both.
- 
+
 **Cross-check.** I recomputed the SQL results in pandas and they matched.
- 
+
 **Extreme values.**
 - Reversal success of exactly 100%: DBS (Apr 2026), and HDFC, Slice, AU and Ujjivan (all Aug 2026).
 - Reversal success of exactly 0%: Maharashtra Gramin Bank (Aug 2026).
 - TD above 3%: 17 bank-months across 7 banks.
- 
+
 **August 2026 reversals.** Five of those six extreme reversal values fall in August, and August had the lowest median reversal success of the year (84.26%). Maharashtra Gramin Bank's 0% sits on about 94,000 reversals, too many to dismiss as a small-sample fluke. I can't tell from the data whether it's a reporting quirk or something real, so I'll treat August reversal figures with caution.
- 
+
 **Repeat high-TD banks.** Seven banks went above 3% TD at least once. Baroda U.P. Bank did it in five of its nine months in the Top 50 (peak 10.17% in Mar 2026). Rajasthan Marudhara Gramin Bank and Telangana Grameena Bank did it in three months each. All of them are small compared with SBI.
- 
+
 **SBI vs other large banks.** SBI's TD rate ranged from 0.04% (Feb 2026) to 1.09% (Oct 2026). HDFC and Axis stayed low and stable, and ICICI had occasional spikes. One year isn't enough to call a persistent upward trend.
- 
-**Top five by estimated failures.** SBI is in the monthly top five in 11 of 12 months, PNB in 8, India Post Payments Bank and Union Bank of India in 6 each. This mostly reflects size, so it measures impact rather than poor performance.
- 
+
+**Top five by estimated failures.** SBI is in the monthly top five in 11 of 12 months, PNB in 8, India Post Payments Bank and Union Bank of India in 6 each. Counts add up to 60. Size drives most of it, but 7 of 60 slots went to small banks with high rates (Baroda U.P. 3, Rajasthan Marudhara 2, Telangana 1, NSDL 1).
+
 ---
- 
+
 ## Task log
- 
+
 | # | Task | What I found |
 |---|---|---|
 | 1 | Download one NPCI file and inspect its structure | Right table is Top 50 Member Performance, Remitter. 52 rows in Excel (title, header, 50 banks) |
@@ -138,11 +138,11 @@ These merges rest on non-overlapping months and continuous volumes. I didn't con
 | 24 | Repeat high-TD banks | 7 banks, Baroda U.P. is the most frequent (5 months) |
 | 25 | SBI vs HDFC, ICICI, Axis | SBI's TD rate swings widely, no persistent trend |
 | 26 | Top five banks by estimated failures each month | SBI 11 of 12 months, PNB 8, India Post and Union 6 each |
- 
+
 ---
- 
+
 ## Decisions and known limitations
- 
+
 - **Top 50 only.** The list changes month to month, so some banks have fewer than 12 months (for example RBL has 6 and Uttar Pradesh Gramin Bank has 2). I won't judge trends for banks with short histories.
 - **Monthly aggregates only.** There are no transaction-level data, reason codes or time-of-day breakdowns, so I can't say *why* a bank had technical declines.
 - **Non-banks excluded from analysis.** Tri O Tech and Mobikwik are kept in the data but flagged. Their numbers (no declines, zero or blank reversals) don't behave like banks, and I couldn't confirm what Tri O Tech is.
@@ -152,20 +152,19 @@ These merges rest on non-overlapping months and continuous volumes. I didn't con
 - **Month format:** the CSV's `month` reads back as text in `DD-MM-YYYY` form, which sorts wrongly. Parse it as a date.
 - **August 2026 reversal data** looks unusual and should be treated with caution.
 - **Percentages are rounded** by NPCI, so row sums land between 99.99 and 100.01.
- 
+
 ---
- 
+
 ## What I still need to do
- 
+
 - [x] Clean and combine 12 months of data
 - [x] Build `clean_df` and load it into SQL
 - [x] First SQL queries and extreme-value checks
 - [x] Data dictionary and README
 - [ ] Tidy notebook 03: parse `month` as a date, fix the repeat-offender averages and conclusion
 - [ ] Test whether Uttar Pradesh Gramin Bank and Baroda U.P. Bank are one bank
-- [ ] Record the conclusion for the monthly BD and TD trend (SQL query 1)
+- [x] Record the conclusion for the monthly BD and TD trend (SQL query 1): weighted BD rose 8.0% to 11.0%, TD flat at 0.2 to 0.5%
 - [ ] Check the five August 2026 reversal cases against each bank's own history
 - [ ] Build one ranking that combines failure rate and failure volume
 - [ ] Power BI dashboard
 - [ ] Final insights, recommendations and interview preparation
- 
