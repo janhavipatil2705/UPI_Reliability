@@ -41,7 +41,7 @@ These findings are preliminary. The final ranking comes next.
 
 **4. Business declines are rising, technical declines are not.** Volume-weighted BD% rose from 8.0% (Nov 2025) to 11.0% (Oct 2026), almost every month, while weighted TD% stayed between 0.2% and 0.5% with no trend. BD is far larger than TD but includes customer-side causes, so this project focuses on TD. The data can't explain why BD is rising.
 
-**5. SBI's technical decline rate moves around.** It ranged from 0.04% in February 2026 to 1.09% in October 2026. HDFC and Axis stayed low, and ICICI had occasional spikes. One year of data isn't enough to call a lasting upward trend.
+**5. SBI's technical decline rate moves around.** Seven banks exceeded 3% TD at least once. Baroda U.P. Bank did so in 5 of its 9 months (peak 10.17%); Rajasthan Marudhara Gramin Bank and Telangana Grameena Bank in 3 of 12; NSDL Payments Bank in 2 of 12. All average between 0.7% and 1.6% of SBI's monthly volume. Uttar Pradesh Gramin Bank was above 3% in both of its 2 months, but two months is too short to judge
 
 **6. August 2026 reversal data looks unusual.** Five of the six rows with reversal success of exactly 0% or 100% fall in August, and August had the lowest median reversal success of the year (84.26%). Maharashtra Gramin Bank reported 0% on about 94,000 reversals. I can't tell from the data whether this is a reporting quirk or real, so I treat it with caution.
 
