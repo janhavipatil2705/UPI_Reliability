@@ -45,7 +45,7 @@ The table is by **bank**, not by UPI app (PhonePe, Google Pay and so on). It can
 | `bd_pct` | float | Share of `volume_mn` declined for business reasons | percent points | format only | Rounded by NPCI |
 | `td_pct` | float | Share of `volume_mn` declined for technical reasons | percent points | format only | Rounded to 2 decimals, so small values carry large relative error (0.02 could be 0.015 to 0.025) |
 | `reversal_count_mn` | float | Number of debit-reversal cases | millions | format only | NULL in 16 rows, all for the two non-bank entities |
-| `reversal_success_pct` | float | Share of reversal cases that were reversed successfully | percent points | format only | August 2026 looks unusual (section 5, issue 9) |
+| `reversal_success_pct` | float | Share of reversal cases that were reversed successfully | percent points | format only | August 2026 looks unusual (section 5, issue 9). March and June 2026 are identical copies (issue 10), so use only the other 10 months |
 | `is_bank` | boolean | Project flag, not an NPCI field: `FALSE` for the two entities that don't look like banks | n/a | `TRUE` | 580 rows `TRUE`, 20 rows `FALSE` |
  
 ## 4. Raw file layout
@@ -75,6 +75,7 @@ The **September and October 2026** files also have `UDIR Auto Update SR%` and `U
 | 7 | Extra columns in two files | Sep and Oct 2026 | 2 columns | Dropped |
 | 8 | Rounding | All files | Row sums between 99.99 and 100.01 | Accepted as rounding |
 | 9 | Unusual reversal figures | August 2026 | 5 of the 6 rows with reversal success of exactly 0 or 100 | Not changed. Treat August reversal figures with caution |
+| 10 | **Reversal columns for March and June 2026 are identical.** For 47 of 48 banks both `reversal_count_mn` and `reversal_success_pct` match exactly. The 48th (J&K Bank) has the same count (0.6) and success of 80.75 vs 80.8, which is the same figure at different rounding. No other pair of consecutive months has any match, and `td_pct` matches for only 1 of 48 banks across these two months, so only the reversal columns are affected | March and June 2026 | 48 banks x 2 columns | The raw Excel files and the NPCI website show the same identical values, so this is in NPCI's published data, not our loading. Which month is correct (if either) is unknown. **Excluded both months from any reversal analysis**, leaving 10 valid months. TD, BD and volume are unaffected |
  
 **Name merges.** These rest on two checks: each month has a value under exactly one of the names, and the volume continues smoothly across the switch. I didn't confirm the renames from an outside source.
  
@@ -134,9 +135,10 @@ Value ranges across all 600 rows (including the non-banks):
 - **Monthly aggregates.** There are no transaction-level records, reason codes or time-of-day details, so the data can't explain *why* a decline happened.
 - **Twelve months only.** One year can't show seasonality or a long-term trend.
 - **Renames are inferred** from months and volumes, not confirmed externally.
-- **Possible rename not yet tested.** `uttar pradesh gramin bank` (2 months) and `baroda u.p. bank` (9 months) are treated as separate banks. I haven't yet tested whether they are the same bank under two names. If they are, a bank I currently count as two separate histories would be one.
+- **Possible link between two names.** `uttar pradesh gramin bank` (Nov and Dec 2025) and `baroda u.p. bank` (Feb to Oct 2026) never overlap and their volumes and TD rates look continuous, but neither appears in January 2026. Public sources say Baroda U.P. Bank was merged into Uttar Pradesh Gramin Bank effective 1 May 2025, but NPCI lists them separately, so I couldn't confirm they are one entity here. They are kept as separate banks, and the escalation ranking should be checked both ways.
 - **Month format.** When notebook 03 reads the CSV, `month` arrives as text in `DD-MM-YYYY` form, which sorts in the wrong order (for example `01-11-2025` lands after `01-10-2026`). Always parse it as a date. Better still, re-export the CSV with ISO dates (`YYYY-MM-DD`).
-- **Reversal data in August 2026** looks unusual and may reflect how it was reported rather than real behaviour.
+- **Reversal data in August 2026** looks unusual and may reflect how it was reported rather than real behaviour. Maharashtra Gramin Bank reports 0% that month against 37 to 60% in other months, and the reporting counts are at or near annual lows for most of the five banks that hit 0 or 100.
+- **Reversal data for March and June 2026 is duplicated** (issue 10). We don't know which month, if either, holds the real figures, so both are excluded from reversal analysis.
  
 ## 10. Loading the data into PostgreSQL
  
