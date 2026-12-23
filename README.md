@@ -2,7 +2,7 @@
  
 An analysis of twelve months of NPCI's bank-level UPI performance data (November 2025 to October 2026), using Python and PostgreSQL, with a Power BI dashboard planned.
  
-**Status:** data preparation and first-round analysis are done. The bank ranking, the dashboard and the final recommendations are in progress.
+**Status:** data preparation and analysis are done, including the escalation shortlist. The Power BI dashboard and the final write-up are in progress.
  
 ## The business problem
  
@@ -27,7 +27,7 @@ Full details, column definitions and every data quality issue are in [DATA_DOCUM
 1. **Inspect and clean** the raw files in Python (pandas): text percentages, thousands separators in volumes, dashes for missing values, inconsistent bank names.
 2. **Load into PostgreSQL** and cross-check results against pandas.
 3. **Analyse** with SQL (weighted rates, rankings, window functions) and Python (reversal behaviour, repeat high-decline banks).
-4. **Next:** one ranking that combines failure rate and failure volume, then a Power BI dashboard and recommendations.
+4. **Prioritise** banks using failure volume and failure rate relative to the market together, then export the results for a Power BI dashboard.
  
 ## What I found so far
  
@@ -45,7 +45,26 @@ These findings are preliminary. The final ranking comes next.
  
 **6. March and June 2026 reversal figures are identical.** For 47 of 48 banks, reversal count and success rate match exactly across the two months (the 48th differs only by rounding). The raw files and NPCI's website show the same values, so this is in the published data. No other pair of months matches, and TD and volume differ normally. I excluded both months from any reversal analysis.
  
-**7. August 2026 reversal data looks unusual.** Five of the six rows with reversal success of exactly 0% or 100% fall in August, and August had the lowest median reversal success of the year (84.26%). Maharashtra Gramin Bank reported 0% on about 94,000 reversals. I can't tell from the data whether this is a reporting quirk or real, so I treat it with caution.
+**7. August 2026 reversal data looks unusual.** Five of the six rows with reversal success of exactly 0% or 100% fall in August. Even after excluding March and June, August has the lowest median reversal success of the 10 valid months (84.26%, against 86.80% in February). 33 of 48 banks were lower in August than their own median, 16 by more than 10 points and 9 by more than 50 points (ICICI, Kotak and Bandhan were each about 90 points lower). Maharashtra Gramin Bank reported 0% on about 94,000 reversals. The data can't say whether this is a reporting quirk or real, so I don't draw bank-level reversal conclusions from it.
+ 
+## Recommendation: who to escalate first
+ 
+I combined two views for each bank: **impact** (estimated technical failures over the 12 months) and **persistence** (months where its technical decline rate was more than twice the market's volume-weighted rate, and months above 1%). A bank is a candidate if it was more than twice the market rate in at least half its months **and** above 1% TD in at least three months. Eleven banks passed. The five with the largest impact are the first wave:
+ 
+| Priority | Bank | Est. technical failures (mn, 12 months) | Avg TD% | Months TD above 1% | Months above 2x market rate |
+|---|---|---|---|---|---|
+| 1 | Central Bank of India | 50.6 | 1.00 | 4 of 12 | 8 of 12 |
+| 2 | Baroda U.P. Bank | 34.7 (9 months in data) | 4.18 | 9 of 9 | 9 of 9 |
+| 3 | Rajasthan Marudhara Gramin Bank | 17.7 | 2.28 | 8 of 12 | 11 of 12 |
+| 4 | NSDL Payments Bank | 14.2 | 1.59 | 7 of 12 | 8 of 12 |
+| 5 | Telangana Grameena Bank | 13.3 | 2.04 | 9 of 12 | 10 of 12 |
+ 
+**Watchlist:** Maharashtra Gramin, Punjab and Sind, Karnataka Gramin, ESAF Small Finance, Chaitanya Godavari and Sarva Haryana Gramin. They are persistent but either small in impact or only just above the thresholds.
+ 
+**Deliberately not escalated:** SBI, PNB, India Post and Canara top the count ranking, but their rates are close to the market average (SBI's average ratio is 1.04). Their counts reflect size.
+ 
+Notes: Baroda U.P. stays 6th by impact whether or not it is combined with Uttar Pradesh Gramin Bank, so the shortlist doesn't depend on that naming question. Central Bank's rate (about 1%) is the weakest of the five, and it makes the list on scale and persistence. Seven of the eleven candidates are regional rural banks by name, which is worth investigating but isn't an explanation. The data can't say whether a decline is caused by the bank's systems or NPCI's, so this says where to look first, not what is wrong.
+ 
  
 ## Data problems I had to solve
  
@@ -77,6 +96,7 @@ I caught one of my own mistakes along the way: a conversion step turned real num
 | `02_data_loading_and_cleaning.ipynb` | Loads all 12 files, fixes volume and reversal columns, standardises names, builds the clean table |
 | `03_reversal_and_decline_analysis.ipynb` | Reversal extremes, the August 2026 check, repeat high-decline banks |
 | `03_analysis_queries.sql` | Monthly weighted rates, rate vs count rankings, large-bank comparison, top-five by estimated failures |
+| `monthly_metrics.csv`, `bank_escalation_summary.csv` | Exports for the dashboard: monthly estimated failures, shares and rate ratio per bank, and the 12-month summary per bank |
 | `DATA_DOCUMENTATION.md` | Data source, dictionary, quality log and limitations |
 | `WORKLOG.md` | Day-by-day log of decisions, mistakes and lessons |
  
@@ -94,10 +114,9 @@ Python (pandas, NumPy), PostgreSQL, Jupyter. Power BI is planned for the dashboa
  
 ## What's next
  
-- One bank ranking that combines failure rate and failure volume
-- Business-decline analysis, since BD is a much larger source of failed payments than TD
-- Power BI dashboard
-- Final recommendations for the NPCI operations head
+- Power BI dashboard (market trend page and escalation page)
+- Final write-up for the NPCI operations head
+- Possible extension: business-decline analysis, since BD is a much larger source of failed payments than TD
  
 ## Data source and credit
  
