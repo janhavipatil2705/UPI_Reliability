@@ -129,6 +129,15 @@ Value ranges across all 600 rows (including the non-banks):
 - **Estimated technical declines (millions)** = `volume_mn * td_pct / 100`. This is an estimate because NPCI rounds `td_pct` to two decimals.
 - **Months in the top five** = in how many months a bank is among the five banks with the highest estimated technical declines.
  
+### Derived tables (created in notebook 03)
+ 
+| File | Grain | Rows | Columns |
+|---|---|---|---|
+| `monthly_metrics.csv` | bank x month, banks only | 580 | `month`, `bank`, `estimated_failures`, `total_monthly_failures`, `failure_share`, `volume_mn`, `total_monthly_volume`, `volume_share`, `ratio` |
+| `bank_escalation_summary.csv` | bank, banks only | 50 | `bank`, `months_present`, `total_est_failures_mn`, `avg_ratio`, `months_ratio_over_2`, `avg_td_pct`, `months_td_over_1`, `impact_rank` |
+ 
+`ratio` is `failure_share / volume_share`, which equals the bank's TD% divided by the market's volume-weighted TD% for that month. A ratio of 1 means the bank fails as often as the market average. Because the market rate is low (about 0.2 to 0.5%), a ratio above 2 can mean a TD of only about 0.6%, so the shortlist also requires TD above 1% in at least three months.
+ 
 ## 9. Known limitations
  
 - **Top 50 only.** Banks outside the list in a given month are invisible, and the list changes.
@@ -136,7 +145,7 @@ Value ranges across all 600 rows (including the non-banks):
 - **Twelve months only.** One year can't show seasonality or a long-term trend.
 - **Renames are inferred** from months and volumes, not confirmed externally.
 - **Possible link between two names.** `uttar pradesh gramin bank` (Nov and Dec 2025) and `baroda u.p. bank` (Feb to Oct 2026) never overlap and their volumes and TD rates look continuous, but neither appears in January 2026. Public sources say Baroda U.P. Bank was merged into Uttar Pradesh Gramin Bank effective 1 May 2025, but NPCI lists them separately, so I couldn't confirm they are one entity here. They are kept as separate banks, and the escalation ranking should be checked both ways.
-- **Month format.** When notebook 03 reads the CSV, `month` arrives as text in `DD-MM-YYYY` form, which sorts in the wrong order (for example `01-11-2025` lands after `01-10-2026`). Always parse it as a date. Better still, re-export the CSV with ISO dates (`YYYY-MM-DD`).
+- **Month format.** The first version of the clean CSV stored `month` as text in `DD-MM-YYYY` form, which sorts in the wrong order. Notebook 03 now parses it as a date and re-exports the CSV with ISO dates (`YYYY-MM-DD`). Load it with `parse_dates=["month"]`.
 - **Reversal data in August 2026** looks unusual and may reflect how it was reported rather than real behaviour. Maharashtra Gramin Bank reports 0% that month against 37 to 60% in other months, and the reporting counts are at or near annual lows for most of the five banks that hit 0 or 100.
 - **Reversal data for March and June 2026 is duplicated** (issue 10). We don't know which month, if either, holds the real figures, so both are excluded from reversal analysis.
  
