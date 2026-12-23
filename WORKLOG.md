@@ -7,7 +7,7 @@ A running log of what I did, what broke, and what I learned. I wrote it as I wen
 - **Business question:** Which banks should the NPCI operations head escalate first for technical reliability?
 - **Data:** NPCI UPI Ecosystem Statistics, Top 50 Member Performance (Remitter). That's 12 monthly Excel files, Nov 2025 to Oct 2026.
 - **Tools:** Python (pandas), PostgreSQL, Power BI later.
-- **Status:** Data cleaned, loaded into SQL, first analysis done. Escalation ranking and dashboard are next.
+- **Status:** Analysis done, shortlist chosen. Power BI dashboard and final write-up are next.
  
 **Quick glossary**
  
@@ -145,6 +145,13 @@ These merges rest on non-overlapping months and continuous volumes. I didn't con
 | 30b | Compare March and June reversal figures | 47 of 48 banks identical, 0 matches in any other month pair |
 | 30c | Check raw files and NPCI site | Identical there too, so it is in NPCI's published data |
 | 30d | Find the one non-matching bank | J&K Bank: count 0.6 in both, success 80.75 vs 80.8, effectively the same |
+| 31 | Escalation metric: failure share vs volume share per bank-month | Shares sum to 100 each month. Ratio equals bank TD% divided by market TD% |
+| 32 | August median excluding March and June | August is still the lowest (84.26% vs 86.80% in February) |
+| 33 | Shortlist: ratio above 2 in half the months and TD above 1% in at least 3 months | 11 candidates. First wave: Central Bank of India, Baroda U.P., Rajasthan Marudhara, NSDL Payments Bank, Telangana Grameena |
+| 34 | Bank-level August comparison | 33 of 48 banks lower than their own median, 16 by more than 10 points, 9 by more than 50 |
+| 35 | Export tables for Power BI | monthly_metrics 580 rows, bank_escalation_summary 50 rows, clean data 600 rows with ISO dates |
+ 
+**Escalation result.** Count and rate point to different banks. SBI, PNB, India Post and Canara have the biggest counts but near-average rates, so they aren't escalated first. The five banks above combine real volume with a persistently high rate. Baroda U.P. is 6th by impact either way if combined with Uttar Pradesh Gramin Bank. Seven of the eleven candidates are regional rural banks by name, but the data can't explain why.
  
 ---
  
@@ -174,8 +181,9 @@ These merges rest on non-overlapping months and continuous volumes. I didn't con
 - [x] Record the conclusion for the monthly BD and TD trend (SQL query 1): weighted BD rose 8.0% to 11.0%, TD flat at 0.2 to 0.5%
 - [x] Check the five August 2026 reversal cases against each bank's own history
 - [x] Investigate identical March and June reversal figures (NPCI's published data, both months excluded)
-- [ ] Recompute the August median reversal success excluding March and June
-- [ ] Build one ranking that combines failure rate and failure volume
+- [x] Recompute the August median reversal success excluding March and June
+- [x] Build one ranking that combines failure rate and failure volume
+- [x] Export tables for Power BI
 - [ ] Power BI dashboard
 - [ ] Final insights, recommendations and interview preparation
  
