@@ -202,6 +202,4 @@ These merges rest on non-overlapping months and continuous volumes. I didn't con
 - [x] Final README, data documentation and worklog
 - [x] Push to GitHub with relative paths and dashboard screenshots
 - [x] Resume and LinkedIn bullets, interview preparation
-- [ ] Push to GitHub with relative paths and dashboard screenshots
-- [ ] Resume and LinkedIn bullets, interview preparation
  
