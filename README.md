@@ -1,8 +1,15 @@
 # UPI Payment Reliability: Which Banks Should NPCI Escalate First?
  
-An analysis of twelve months of NPCI's bank-level UPI performance data (November 2025 to October 2026), using Python and PostgreSQL, with a Power BI dashboard planned.
+An analysis of twelve months of NPCI's bank-level UPI performance data (November 2025 to October 2026), using Python, PostgreSQL and Power BI, to recommend which banks the NPCI operations head should escalate first for technical reliability.
  
-**Status:** data preparation and analysis are done, including the escalation shortlist. The Power BI dashboard and the final write-up are in progress.
+![Page 1: Is UPI getting more reliable?](dashboard/page1.png)
+![Page 2: Who to escalate?](dashboard/page2.png)
+ 
+## The short answer
+ 
+Escalate these five banks first: **Central Bank of India, Baroda U.P. Bank, Rajasthan Marudhara Gramin Bank, NSDL Payments Bank and Telangana Grameena Bank.** Each combines a persistently high technical decline rate with meaningful payment volume.
+ 
+SBI, PNB, India Post and Canara have the largest failure *counts*, but their rates are close to the market average, so their counts reflect size, not poor reliability. Ranking by count alone would send the escalation team to the wrong banks, and so would ranking by rate alone.
  
 ## The business problem
  
@@ -27,11 +34,17 @@ Full details, column definitions and every data quality issue are in [DATA_DOCUM
 1. **Inspect and clean** the raw files in Python (pandas): text percentages, thousands separators in volumes, dashes for missing values, inconsistent bank names.
 2. **Load into PostgreSQL** and cross-check results against pandas.
 3. **Analyse** with SQL (weighted rates, rankings, window functions) and Python (reversal behaviour, repeat high-decline banks).
-4. **Prioritise** banks using failure volume and failure rate relative to the market together, then export the results for a Power BI dashboard.
+4. **Prioritise** banks using failure volume and failure rate relative to the market together.
+5. **Visualise** the results in a two-page Power BI dashboard.
  
-## What I found so far
+### Key measures
  
-These findings are preliminary. The final ranking comes next.
+- **Technical decline (TD) rate:** the share of a bank's payments declined for technical reasons.
+- **Estimated technical failures (millions):** `volume_mn * td_pct / 100`. An estimate, because NPCI rounds the percentage to two decimals.
+- **Market TD rate:** the volume-weighted TD rate across all banks in a month.
+- **Ratio:** a bank's share of failures divided by its share of volume in a month. This equals the bank's TD rate divided by the market TD rate. A ratio of 1 is average, and 3 means three times as many technical declines per payment as the market.
+ 
+## What I found
  
 **1. Rate and count give different answers.** In October 2026, Baroda U.P. Bank had the highest technical decline rate (2.27%), but on 121.6 million payments that is about 2.76 million declines, only 7th highest. SBI's rate was 1.09%, yet on 7,160 million payments that is about 78 million declines, the most of any bank. A rate-only list and a count-only list send an escalation team in different directions.
  
@@ -41,7 +54,7 @@ These findings are preliminary. The final ranking comes next.
  
 **4. Business declines are rising, technical declines are not.** Volume-weighted BD% rose from 8.0% (Nov 2025) to 11.0% (Oct 2026), almost every month, while weighted TD% stayed between 0.2% and 0.5% with no trend. BD is far larger than TD but includes customer-side causes, so this project focuses on TD. The data can't explain why BD is rising.
  
-**5. SBI's technical decline rate moves around.** It ranged from 0.04% in February 2026 to 1.09% in October 2026. HDFC and Axis stayed low, and ICICI had occasional spikes. One year of data isn't enough to call a lasting upward trend.
+**5. Monthly technical failures swing widely, driven by SBI.** Estimated failures ranged from about 44 million (February 2026) to about 129 million (October 2026) with no steady rise, even though total volume grew by roughly 30% over the year. In October 2026, SBI alone accounted for about 61% of the estimated failures (about 78 of 129 million). SBI's own TD rate ranged from 0.04% in February 2026 to 1.09% in October 2026, while HDFC and Axis stayed low and ICICI had occasional spikes. One year of data isn't enough to call a lasting trend.
  
 **6. March and June 2026 reversal figures are identical.** For 47 of 48 banks, reversal count and success rate match exactly across the two months (the 48th differs only by rounding). The raw files and NPCI's website show the same values, so this is in the published data. No other pair of months matches, and TD and volume differ normally. I excluded both months from any reversal analysis.
  
@@ -65,6 +78,14 @@ I combined two views for each bank: **impact** (estimated technical failures ove
  
 Notes: Baroda U.P. stays 6th by impact whether or not it is combined with Uttar Pradesh Gramin Bank, so the shortlist doesn't depend on that naming question. Central Bank's rate (about 1%) is the weakest of the five, and it makes the list on scale and persistence. Seven of the eleven candidates are regional rural banks by name, which is worth investigating but isn't an explanation. The data can't say whether a decline is caused by the bank's systems or NPCI's, so this says where to look first, not what is wrong.
  
+## Dashboard
+ 
+A two-page Power BI report (`dashboard/UPI_reliability.pbix`):
+ 
+- **Page 1, "Is UPI getting more reliable?"** Monthly volume-weighted business and technical decline rates, monthly estimated technical failures, and headline figures for the latest month.
+- **Page 2, "Who should NPCI escalate first?"** The five first-wave banks and the six watchlist banks, with a chart of failure count against average technical decline rate for all 50 banks, which shows why SBI is not on the list.
+ 
+The report reads the three CSV files in `data/processed/`. If you open it on another machine, point Power BI at your copy of those files (Home, Transform data, Data source settings).
  
 ## Data problems I had to solve
  
@@ -87,36 +108,61 @@ I caught one of my own mistakes along the way: a conversion step turned real num
 - Bank renames are inferred from the data, not confirmed externally.
 - Data is by bank, not by UPI app.
 - Reversal columns are unreliable for March, June and August 2026.
+- Ratios are sensitive when the market rate is low, so the shortlist also requires an absolute level (TD above 1% in at least three months).
  
-## Files
+## Repository structure
+ 
+```
+.
+├── README.md
+├── DATA_DOCUMENTATION.md
+├── WORKLOG.md
+├── notebooks/
+│   ├── 01_getting_familiar_with_data.ipynb
+│   ├── 02_data_loading_and_cleaning.ipynb
+│   └── 03_reversal_and_decline_analysis.ipynb
+├── sql/
+│   └── 03_analysis_queries.sql
+├── data/
+│   ├── raw/                (not included, see "How to reproduce")
+│   └── processed/
+│       ├── upi_remitter_clean.csv
+│       ├── monthly_metrics.csv
+│       └── bank_escalation_summary.csv
+└── dashboard/
+    ├── UPI_reliability.pbix
+    ├── page1.png
+    └── page2.png
+```
  
 | File | What it does |
 |---|---|
 | `01_getting_familiar_with_data.ipynb` | Inspects one NPCI file, converts text percentages, investigates blanks and non-bank entities |
 | `02_data_loading_and_cleaning.ipynb` | Loads all 12 files, fixes volume and reversal columns, standardises names, builds the clean table |
-| `03_reversal_and_decline_analysis.ipynb` | Reversal extremes, the August 2026 check, repeat high-decline banks |
-| `03_analysis_queries.sql` | Monthly weighted rates, rate vs count rankings, large-bank comparison, top-five by estimated failures |
+| `03_reversal_and_decline_analysis.ipynb` | Reversal checks, repeat high-decline banks, escalation metric, shortlist and exports |
+| `03_analysis_queries.sql` | Monthly weighted rates, rate vs count rankings, large-bank comparison, top five by estimated failures |
 | `monthly_metrics.csv`, `bank_escalation_summary.csv` | Exports for the dashboard: monthly estimated failures, shares and rate ratio per bank, and the 12-month summary per bank |
 | `DATA_DOCUMENTATION.md` | Data source, dictionary, quality log and limitations |
 | `WORKLOG.md` | Day-by-day log of decisions, mistakes and lessons |
  
 ## How to reproduce
  
-1. Download the 12 monthly *Top 50 Member Performance, Remitter* files from the [NPCI ecosystem statistics page](https://www.npci.org.in/product/ecosystem-statistics/upi). Keep each file's name consistent so notebook 02 can read the month from it (see the loader in that notebook).
+1. Download the 12 monthly *Top 50 Member Performance, Remitter* files from the [NPCI ecosystem statistics page](https://www.npci.org.in/product/ecosystem-statistics/upi) and save them in `data/raw/`. Keep the file names consistent so notebook 02 can read the month from each one (see the loader in that notebook). I haven't included the raw files because I haven't verified NPCI's reuse terms.
 2. Install the requirements: `pip install pandas numpy openpyxl`.
-3. Run notebook 01, then notebook 02. This writes `data/processed/upi_remitter_clean.csv`. Set the folder paths at the top of each notebook for your machine.
-4. Create the table and import the CSV (see section 10 of `DATA_DOCUMENTATION.md`), then run `03_analysis_queries.sql`.
-5. Run notebook 03. Load the CSV with `pd.read_csv(path, parse_dates=["month"])`.
+3. Run notebooks 01 and 02. This writes `data/processed/upi_remitter_clean.csv`.
+4. Create the table and import the CSV (see section 10 of `DATA_DOCUMENTATION.md`), then run `sql/03_analysis_queries.sql`.
+5. Run notebook 03. Load the clean CSV with `pd.read_csv(path, parse_dates=["month"])`. It writes `monthly_metrics.csv` and `bank_escalation_summary.csv`.
+6. Open `dashboard/UPI_reliability.pbix` and point it at the CSVs in `data/processed/`.
  
 ## Tools
  
-Python (pandas, NumPy), PostgreSQL, Jupyter. Power BI is planned for the dashboard.
+Python (pandas, NumPy), PostgreSQL, Jupyter, Power BI.
  
-## What's next
+## What I'd do next
  
-- Power BI dashboard (market trend page and escalation page)
-- Final write-up for the NPCI operations head
-- Possible extension: business-decline analysis, since BD is a much larger source of failed payments than TD
+- Business-decline analysis, since BD is a much larger source of failed payments than TD and it rose over the year.
+- Extend the data back to earlier months to test whether the persistent banks were already persistent, and to compare the same month across years.
+- Ask NPCI about the identical March and June reversal figures and the unusual August figures.
  
 ## Data source and credit
  
