@@ -13,7 +13,7 @@ This file describes the data behind the project: where it came from, what each c
 | Grain | One row per bank per month |
 | Size | 600 rows x 9 columns (50 entries x 12 months) |
 | How collected | Downloaded by hand from NPCI's website, one Excel file per month, in December 2026 |
-| Clean file | `data/processed/upi_remitter_clean.csv` |
+| Clean file | `data/processed/upi_remitter_clean.csv` (month stored as `YYYY-MM-DD`) |
 | SQL table | `upi_remitter_data` (PostgreSQL) |
  
 Source page: https://www.npci.org.in/product/ecosystem-statistics/upi. Choose the year and month, open the *Top 50 Member Performance* tab, select *Remitter*, and click Download.
@@ -144,7 +144,7 @@ Value ranges across all 600 rows (including the non-banks):
 - **Monthly aggregates.** There are no transaction-level records, reason codes or time-of-day details, so the data can't explain *why* a decline happened.
 - **Twelve months only.** One year can't show seasonality or a long-term trend.
 - **Renames are inferred** from months and volumes, not confirmed externally.
-- **Possible link between two names.** `uttar pradesh gramin bank` (Nov and Dec 2025) and `baroda u.p. bank` (Feb to Oct 2026) never overlap and their volumes and TD rates look continuous, but neither appears in January 2026. Public sources say Baroda U.P. Bank was merged into Uttar Pradesh Gramin Bank effective 1 May 2025, but NPCI lists them separately, so I couldn't confirm they are one entity here. They are kept as separate banks, and the escalation ranking should be checked both ways.
+- **Possible link between two names.** `uttar pradesh gramin bank` (Nov and Dec 2025) and `baroda u.p. bank` (Feb to Oct 2026) never overlap and their volumes and TD rates look continuous, but neither appears in January 2026. Public sources say Baroda U.P. Bank was merged into Uttar Pradesh Gramin Bank effective 1 May 2025, but NPCI lists them separately, so I couldn't confirm they are one entity here. They are kept as separate banks. I checked the escalation ranking both ways: combining them gives about 39.8 million estimated failures over 11 months, which is still 6th by impact, so the shortlist is unchanged.
 - **Month format.** The first version of the clean CSV stored `month` as text in `DD-MM-YYYY` form, which sorts in the wrong order. Notebook 03 now parses it as a date and re-exports the CSV with ISO dates (`YYYY-MM-DD`). Load it with `parse_dates=["month"]`.
 - **Reversal data in August 2026** looks unusual and may reflect how it was reported rather than real behaviour. Maharashtra Gramin Bank reports 0% that month against 37 to 60% in other months, and the reporting counts are at or near annual lows for most of the five banks that hit 0 or 100.
 - **Reversal data for March and June 2026 is duplicated** (issue 10). We don't know which month, if either, holds the real figures, so both are excluded from reversal analysis.
