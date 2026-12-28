@@ -6,8 +6,8 @@ A running log of what I did, what broke, and what I learned. I wrote it as I wen
  
 - **Business question:** Which banks should the NPCI operations head escalate first for technical reliability?
 - **Data:** NPCI UPI Ecosystem Statistics, Top 50 Member Performance (Remitter). That's 12 monthly Excel files, Nov 2025 to Oct 2026.
-- **Tools:** Python (pandas), PostgreSQL, Power BI later.
-- **Status:** Analysis done, shortlist chosen. Power BI dashboard and final write-up are next.
+- **Tools:** Python (pandas), PostgreSQL, Power BI.
+- **Status:** Complete. Analysis done, shortlist chosen, two-page Power BI dashboard built, README and documentation written.
  
 **Quick glossary**
  
@@ -150,8 +150,22 @@ These merges rest on non-overlapping months and continuous volumes. I didn't con
 | 33 | Shortlist: ratio above 2 in half the months and TD above 1% in at least 3 months | 11 candidates. First wave: Central Bank of India, Baroda U.P., Rajasthan Marudhara, NSDL Payments Bank, Telangana Grameena |
 | 34 | Bank-level August comparison | 33 of 48 banks lower than their own median, 16 by more than 10 points, 9 by more than 50 |
 | 35 | Export tables for Power BI | monthly_metrics 580 rows, bank_escalation_summary 50 rows, clean data 600 rows with ISO dates |
+| 36 | Power BI page 1: market trend | Weighted BD and TD by month, monthly estimated failures, three headline cards. Matches the SQL results (Nov 2025 BD 8.04%, Oct 2026 TD 0.465%) |
+| 37 | Power BI page 2: escalation | Tier column (Escalate first, Watchlist, Not flagged), tables for both tiers, bar chart, scatter of failures vs rate for all 50 banks |
+| 38 | Package the repo | Folder structure, relative paths, screenshots, README |
  
 **Escalation result.** Count and rate point to different banks. SBI, PNB, India Post and Canara have the biggest counts but near-average rates, so they aren't escalated first. The five banks above combine real volume with a persistently high rate. Baroda U.P. is 6th by impact either way if combined with Uttar Pradesh Gramin Bank. Seven of the eleven candidates are regional rural banks by name, but the data can't explain why.
+ 
+---
+ 
+## Lessons I'm taking away
+ 
+- **Check missing-value counts before and after every conversion.** Two separate bugs (46 volumes and 308 reversal values) would have silently changed the results.
+- **A column type that looks right doesn't prove the data is right.** The duplicated March and June reversal figures only showed up when I compared the months row by row.
+- **Rate and count answer different questions.** Neither alone gives a fair escalation list.
+- **Test a suspected merge with evidence, and say so when the evidence is inconclusive.** The Baroda U.P. and Uttar Pradesh Gramin question stayed open, so I checked that the answer didn't depend on it.
+- **Keep earlier conclusions visible.** Where later analysis showed an early conclusion was too narrow (the August reversal data), I left the first note in place and added the wider finding.
+- **Drop analysis that doesn't change the decision.** I stopped investigating the cause of the August reversal data once it was clear it didn't affect the escalation shortlist.
  
 ---
  
@@ -162,9 +176,9 @@ These merges rest on non-overlapping months and continuous volumes. I didn't con
 - **Non-banks excluded from analysis.** Tri O Tech and Mobikwik are kept in the data but flagged. Their numbers (no declines, zero or blank reversals) don't behave like banks, and I couldn't confirm what Tri O Tech is.
 - **UDIR columns dropped.** They exist only in Sep and Oct 2026.
 - **Name merges are inferred** from non-overlapping months and continuous volumes, not confirmed externally.
-- **Uttar Pradesh Gramin Bank (2 months) and Baroda U.P. Bank (9 months)** may be one entity (inconclusive), kept separate and to be checked in a sensitivity run.
+- **Uttar Pradesh Gramin Bank (2 months) and Baroda U.P. Bank (9 months)** may be one entity (inconclusive). Kept separate. Combining them gives about 39.8 million failures, still 6th by impact, so the shortlist doesn't change.
 - **March and June 2026 reversal figures are identical** in NPCI's published data, so both months are excluded from reversal analysis.
-- **Month format:** the CSV's `month` reads back as text in `DD-MM-YYYY` form, which sorts wrongly. Parse it as a date.
+- **Month format:** the first version of the CSV stored `month` as text in `DD-MM-YYYY` form, which sorts wrongly. It is now exported as ISO dates and loaded with `parse_dates`.
 - **August 2026 reversal data** looks unusual and should be treated with caution.
 - **Percentages are rounded** by NPCI, so row sums land between 99.99 and 100.01.
  
@@ -184,6 +198,10 @@ These merges rest on non-overlapping months and continuous volumes. I didn't con
 - [x] Recompute the August median reversal success excluding March and June
 - [x] Build one ranking that combines failure rate and failure volume
 - [x] Export tables for Power BI
-- [ ] Power BI dashboard
-- [ ] Final insights, recommendations and interview preparation
+- [x] Power BI dashboard (two pages)
+- [x] Final README, data documentation and worklog
+- [x] Push to GitHub with relative paths and dashboard screenshots
+- [x] Resume and LinkedIn bullets, interview preparation
+- [ ] Push to GitHub with relative paths and dashboard screenshots
+- [ ] Resume and LinkedIn bullets, interview preparation
  
